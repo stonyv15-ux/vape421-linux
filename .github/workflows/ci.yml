@@ -1,0 +1,37 @@
+name: Linux build and tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  linux-build-and-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: gradle/actions/wrapper-validation@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Build Java payload and Linux bundle
+        run: ./gradlew build verifyInjectionPayload prepareInjectionBundle --stacktrace
+      - name: Exercise startup and live attachment in a real JVM
+        run: ctest --test-dir build/native --output-on-failure
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux-x64-injection-bundle
+          path: build/injection/
+          if-no-files-found: error
+          retention-days: 14
